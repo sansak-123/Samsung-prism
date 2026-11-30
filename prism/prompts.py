@@ -41,18 +41,13 @@ RETRY = ("Your previous answer could not be parsed. Output ONLY one JSON object 
 
 def build_messages(original_path: str, release_path: str, prompt: str, target: str | None = None,
                    min_pixels: int | None = None, max_pixels: int | None = None):
-    img = {}
-    if min_pixels:
-        img["min_pixels"] = min_pixels
-    if max_pixels:
-        img["max_pixels"] = max_pixels
     msgs = [
         {"role": "system", "content": [{"type": "text", "text": SYSTEM}]},
         {"role": "user", "content": [
             {"type": "text", "text": "ORIGINAL:"},
-            {"type": "image", "image": original_path, **img},
+            {"type": "image", "image": original_path},
             {"type": "text", "text": "RELEASE:"},
-            {"type": "image", "image": release_path, **img},
+            {"type": "image", "image": release_path},
             {"type": "text", "text": prompt},
         ]},
     ]

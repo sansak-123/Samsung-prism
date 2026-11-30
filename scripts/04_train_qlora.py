@@ -1,6 +1,6 @@
 """Stage 4 - QLoRA supervised fine-tuning (GPU).
 
-Qwen2.5-VL-3B-Instruct in 4-bit NF4 + LoRA (r16 / alpha32 / dropout .05 / all-linear), TRL SFTTrainer,
+Gemma 4 E2B Instruct in 4-bit NF4 + LoRA (r16 / alpha32 / dropout .05 / all-linear), TRL SFTTrainer,
 cosine LR, warmup, gradient accumulation. Loss is computed ONLY on the assistant answer
 (<analysis> CoT + JSON). Image tokens are never truncated: a sequence longer than max_seq_len aborts.
 
@@ -24,7 +24,6 @@ import numpy as np
 import torch
 from datasets import Dataset
 from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-from qwen_vl_utils import process_vision_info
 from transformers import TrainerCallback, set_seed
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -37,7 +36,9 @@ from prism.vlm import VLMClass, bnb_config, compute_dtype, load_processor, predi
 class Collator:
     def __init__(self, proc, cfg):
         self.proc, self.cfg = proc, cfg
-        self.marker = proc.tokenizer.encode("<|im_start|>assistant\n", add_special_tokens=False)
+        prefix = proc.tokenizer.apply_chat_template(
+            [{"role": "assistant", "content": ""}], tokenize=False, add_generation_prompt=False)
+        self.marker = proc.tokenizer.encode(prefix, add_special_tokens=False)
         self.max_len = cfg["model"]["max_seq_len"]
 
     def _start(self, ids):
@@ -49,14 +50,15 @@ class Collator:
 
     def __call__(self, batch):
         mc = self.cfg["model"]
-        msgs = [build_messages(abspath(b["original_image_path"]), abspath(b["release_image_path"]), PROMPTS[TRAIN_PROMPT],
-                               b["target"], mc["min_pixels"], mc["max_pixels"]) for b in batch]
+        msgs = [build_messages(abspath(b["original_image_path"]), abspath(b["release_image_path"]),
+                               PROMPTS[TRAIN_PROMPT], b["target"]) for b in batch]
         texts = [self.proc.apply_chat_template(m, tokenize=False, add_generation_prompt=False) for m in msgs]
-        images, _ = process_vision_info(msgs)
+        images = [[content["image"] for content in msg["content"] if content.get("type") == "image"]
+                  for msg in msgs]
         enc = self.proc(text=texts, images=images, padding=True, return_tensors="pt")
         if enc["input_ids"].shape[1] > self.max_len:
             raise RuntimeError(f"sequence length {enc['input_ids'].shape[1]} > max_seq_len {self.max_len}; "
-                               "raise model.max_seq_len or lower model.max_pixels (never truncate image tokens)")
+                               "reduce the image processor token budget or raise model.max_seq_len (never truncate image tokens)")
         labels = enc["input_ids"].clone()
         labels[enc["attention_mask"] == 0] = -100
         for i, ids in enumerate(enc["input_ids"].tolist()):

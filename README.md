@@ -53,7 +53,7 @@ Drop your own photos into `assets/photos/` and the flyer/menu/form photo areas w
   `pilot/sheets/` and `pilot_metadata.json` - a visual sanity check of each artifact type.
 
 ## Model pipeline (matches the Training & Evaluation slide)
-1. Training inputs - pairwise JSONL, Qwen2.5-VL processor (image tokens never truncated), 4-bit NF4 base.
+1. Training inputs - pairwise JSONL, Gemma 4 multimodal processor (image tokens never truncated), 4-bit NF4 base.
 2. QLoRA adapters - all-linear, r 16 / alpha 32 / dropout 0.05.
 3. Optimisation - TRL SFTTrainer, cosine LR, warmup 5%, grad-accum 16, validation checkpointing.
 4. Validation gate - JSON schema + numeric range check, one retry, failures logged (`prism/validation.py`).

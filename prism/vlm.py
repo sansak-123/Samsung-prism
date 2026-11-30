@@ -8,17 +8,14 @@ import os
 import time
 
 import torch
-from qwen_vl_utils import process_vision_info
 from transformers import AutoProcessor, BitsAndBytesConfig
-
-try:
-    from transformers import Qwen2_5_VLForConditionalGeneration as VLMClass
-except ImportError:  # newer transformers
-    from transformers import AutoModelForImageTextToText as VLMClass
+from transformers import AutoModelForImageTextToText
 
 from .common import abspath
 from .prompts import PROMPTS, RETRY, build_messages
 from .validation import validate_output
+
+VLMClass = AutoModelForImageTextToText
 
 
 def compute_dtype():
@@ -32,7 +29,9 @@ def compute_dtype():
 
 def load_processor(cfg, padding_side="left"):
     m = cfg["model"]
-    proc = AutoProcessor.from_pretrained(m["base"], min_pixels=m["min_pixels"], max_pixels=m["max_pixels"])
+    # Gemma 4 processor config owns image sizing; Qwen-specific min/max pixel kwargs
+    # are not part of its processor API.
+    proc = AutoProcessor.from_pretrained(m["base"])
     proc.tokenizer.padding_side = padding_side
     return proc
 
@@ -58,12 +57,13 @@ def load_model(cfg, adapter: str | None = None):
 @torch.no_grad()
 def generate(model, proc, cfg, items: list, prompt: str, max_new_tokens: int) -> list:
     m = cfg["model"]
-    msgs = [build_messages(abspath(it["original_image_path"]), abspath(it["release_image_path"]), prompt,
-                           min_pixels=m["min_pixels"], max_pixels=m["max_pixels"]) for it in items]
+    msgs = [build_messages(abspath(it["original_image_path"]), abspath(it["release_image_path"]), prompt)
+            for it in items]
     texts = [proc.apply_chat_template(x, tokenize=False, add_generation_prompt=True) for x in msgs]
-    images, _ = process_vision_info(msgs)
     old = proc.tokenizer.padding_side
     proc.tokenizer.padding_side = "left"
+    images = [[content["image"] for content in msg["content"] if content.get("type") == "image"]
+              for msg in msgs]
     inputs = proc(text=texts, images=images, padding=True, return_tensors="pt").to(model.device)
     proc.tokenizer.padding_side = old
     out = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False, temperature=None, top_p=None,

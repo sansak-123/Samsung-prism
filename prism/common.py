@@ -8,9 +8,8 @@ import os
 import yaml
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# files of a Hugging Face Qwen2.5-VL checkpoint that a manually downloaded model folder must contain
-MODEL_FILES = ["config.json", "generation_config.json", "chat_template.json", "preprocessor_config.json",
-               "tokenizer.json", "tokenizer_config.json", "vocab.json", "merges.txt", "model.safetensors.index.json"]
+# Core files expected in a manually downloaded Hugging Face multimodal checkpoint.
+MODEL_FILES = ["config.json", "preprocessor_config.json", "tokenizer.json", "tokenizer_config.json"]
 
 
 def load_config(path: str | None = None) -> dict:
@@ -31,6 +30,9 @@ def load_config(path: str | None = None) -> dict:
 def check_model_dir(d: str) -> None:
     """Fail early, naming the missing files, if a manually downloaded model folder is incomplete."""
     missing = [f for f in MODEL_FILES if not os.path.isfile(os.path.join(d, f))]
+    if not any(os.path.isfile(os.path.join(d, f)) for f in ("model.safetensors", "model.safetensors.index.json",
+                                                              "pytorch_model.bin", "pytorch_model.bin.index.json")):
+        missing.append("model weights (safetensors or pytorch_model)")
     index = os.path.join(d, "model.safetensors.index.json")
     if os.path.isfile(index):
         with open(index) as f:
