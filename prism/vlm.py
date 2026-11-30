@@ -46,7 +46,7 @@ def load_model(cfg, adapter: str | None = None):
     if not torch.cuda.is_available():
         raise SystemExit("A CUDA GPU is required for model stages (03/04/05). See README - 'No GPU?'.")
     model = VLMClass.from_pretrained(cfg["model"]["base"], quantization_config=bnb_config(cfg),
-                                     torch_dtype=compute_dtype(), device_map="auto", attn_implementation="sdpa")
+                                     torch_dtype=compute_dtype(), device_map="auto", attn_implementation="eager")
     if adapter:
         from peft import PeftModel
         model = PeftModel.from_pretrained(model, adapter)

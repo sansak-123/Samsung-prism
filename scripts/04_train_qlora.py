@@ -132,7 +132,7 @@ def main():
 
     proc = load_processor(cfg, padding_side="right")
     model = VLMClass.from_pretrained(cfg["model"]["base"], quantization_config=bnb_config(cfg), torch_dtype=compute_dtype(),
-                                     device_map="auto", attn_implementation="sdpa")
+                                     device_map="auto", attn_implementation="eager")
     model.config.use_cache = False
     model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=tc["gradient_checkpointing"],
                                             gradient_checkpointing_kwargs={"use_reentrant": False})

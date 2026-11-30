@@ -51,7 +51,7 @@ def main():
     torch.cuda.reset_peak_memory_stats()
     q = cfg["qlora"]
     m = VLMClass.from_pretrained(cfg["model"]["base"], quantization_config=bnb_config(cfg), torch_dtype=compute_dtype(),
-                                 device_map="auto", attn_implementation="sdpa")
+                                 device_map="auto", attn_implementation="eager")
     m.config.use_cache = False
     m = prepare_model_for_kbit_training(m, use_gradient_checkpointing=True, gradient_checkpointing_kwargs={"use_reentrant": False})
     m = get_peft_model(m, LoraConfig(r=q["r"], lora_alpha=q["alpha"], lora_dropout=q["dropout"],
