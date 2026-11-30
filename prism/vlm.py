@@ -62,7 +62,7 @@ def generate(model, proc, cfg, items: list, prompt: str, max_new_tokens: int) ->
     texts = [proc.apply_chat_template(x, tokenize=False, add_generation_prompt=True) for x in msgs]
     old = proc.tokenizer.padding_side
     proc.tokenizer.padding_side = "left"
-    images = [[content["image"] for message in conversation for content in message["content"]
+    images = [[content["image"] for message in msg for content in message["content"]
                if content.get("type") == "image"]
               for msg in msgs]
     inputs = proc(text=texts, images=images, padding=True, return_tensors="pt").to(model.device)

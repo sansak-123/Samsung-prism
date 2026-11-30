@@ -53,7 +53,7 @@ class Collator:
         msgs = [build_messages(abspath(b["original_image_path"]), abspath(b["release_image_path"]),
                                PROMPTS[TRAIN_PROMPT], b["target"]) for b in batch]
         texts = [self.proc.apply_chat_template(m, tokenize=False, add_generation_prompt=False) for m in msgs]
-        images = [[content["image"] for message in conversation for content in message["content"]
+        images = [[content["image"] for message in msg for content in message["content"]
                    if content.get("type") == "image"]
                   for msg in msgs]
         enc = self.proc(text=texts, images=images, padding=True, return_tensors="pt")
