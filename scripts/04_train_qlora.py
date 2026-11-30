@@ -36,17 +36,7 @@ from prism.vlm import VLMClass, bnb_config, compute_dtype, load_processor, predi
 class Collator:
     def __init__(self, proc, cfg):
         self.proc, self.cfg = proc, cfg
-        prefix = proc.tokenizer.apply_chat_template(
-            [{"role": "assistant", "content": ""}], tokenize=False, add_generation_prompt=False)
-        self.marker = proc.tokenizer.encode(prefix, add_special_tokens=False)
         self.max_len = cfg["model"]["max_seq_len"]
-
-    def _start(self, ids):
-        m = self.marker
-        for s in range(len(ids) - len(m), -1, -1):
-            if ids[s:s + len(m)] == m:
-                return s + len(m)
-        raise ValueError("assistant marker not found")
 
     def __call__(self, batch):
         mc = self.cfg["model"]
@@ -62,8 +52,20 @@ class Collator:
                                "reduce the image processor token budget or raise model.max_seq_len (never truncate image tokens)")
         labels = enc["input_ids"].clone()
         labels[enc["attention_mask"] == 0] = -100
-        for i, ids in enumerate(enc["input_ids"].tolist()):
-            labels[i, : self._start(ids)] = -100
+        for i, item in enumerate(batch):
+            prompt_msgs = build_messages(abspath(item["original_image_path"]),
+                                         abspath(item["release_image_path"]), PROMPTS[TRAIN_PROMPT])
+            prompt_text = self.proc.apply_chat_template(prompt_msgs, tokenize=False, add_generation_prompt=True)
+            prefix = self.proc(text=prompt_text, images=images[i], return_tensors="pt")["input_ids"][0].tolist()
+            full = enc["input_ids"][i].tolist()
+            n_tokens = int(enc["attention_mask"][i].sum())
+            pad_left = len(full) - n_tokens if full and full[0] == self.proc.tokenizer.pad_token_id else 0
+            # Ignore padding at either side before checking the serialized prompt prefix.
+            full = full[pad_left:pad_left + n_tokens]
+            if full[:len(prefix)] != prefix:
+                raise ValueError("tokenized prompt is not a prefix of the training conversation")
+            start = pad_left + len(prefix)
+            labels[i, :start] = -100
         enc["labels"] = labels
         return enc
 
