@@ -174,7 +174,11 @@ def main():
     )
     collator = Collator(proc, cfg)
     cb = ValGenerationCallback(proc, cfg, val_gen, out_dir)
-    ds_train, ds_val = Dataset.from_list(train), Dataset.from_list(val_loss)
+    # Trainer only needs the paths and target consumed by Collator. Keep mixed-type
+    # metadata (e.g. artifact_value may be numeric or categorical) out of Arrow.
+    trainer_fields = ("id", "original_image_path", "release_image_path", "target")
+    ds_train = Dataset.from_list([{k: row[k] for k in trainer_fields} for row in train])
+    ds_val = Dataset.from_list([{k: row[k] for k in trainer_fields} for row in val_loss])
     try:
         from trl import SFTConfig, SFTTrainer
         args = build_args(SFTConfig, **common)
