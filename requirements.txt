@@ -12,7 +12,7 @@ torch>=2.3
 torchvision          # image processor; install from the same CUDA index as torch
 transformers>=5.3.0  # Gemma 4 multimodal architecture support
 trl==0.17.0
-peft==0.15.2
+peft>=0.19.0  # Gemma 4 multimodal QLoRA support; 0.15.2 is too old for current Gemma 4
 accelerate>=1.6.0
 bitsandbytes>=0.45.0
 datasets>=3.0
