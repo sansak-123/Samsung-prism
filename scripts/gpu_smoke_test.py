@@ -39,7 +39,7 @@ def main():
     spec = importlib.util.spec_from_file_location("tr", os.path.join(ROOT, "scripts", "04_train_qlora.py"))
     tr = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tr)
-    from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+    from peft import LoraConfig, get_peft_model
     proc = load_processor(cfg, padding_side="right")
     batch = tr.Collator(proc, cfg)(train[:1])
     n_lab = int((batch["labels"] != -100).sum())
@@ -53,7 +53,7 @@ def main():
     m = VLMClass.from_pretrained(cfg["model"]["base"], quantization_config=bnb_config(cfg), torch_dtype=compute_dtype(),
                                  device_map="auto", attn_implementation="eager")
     m.config.use_cache = False
-    m = prepare_model_for_kbit_training(m, use_gradient_checkpointing=True, gradient_checkpointing_kwargs={"use_reentrant": False})
+    m = tr.prepare_gemma_qlora(m, gradient_checkpointing=True)
     m = get_peft_model(m, LoraConfig(r=q["r"], lora_alpha=q["alpha"], lora_dropout=q["dropout"],
                                      target_modules=q["target_modules"], task_type="CAUSAL_LM"))
     m.train()

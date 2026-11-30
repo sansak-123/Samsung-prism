@@ -23,7 +23,7 @@ import sys
 import numpy as np
 import torch
 from datasets import Dataset
-from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+from peft import LoraConfig, get_peft_model
 from transformers import TrainerCallback, set_seed
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -112,6 +112,20 @@ def build_args(cls, **kw):
     return cls(**{k: v for k, v in kw.items() if k in names})
 
 
+def prepare_gemma_qlora(model, gradient_checkpointing=True):
+    """Freeze Gemma's base weights without PEFT's blanket FP32 upcast.
+
+    Gemma 4 E2B has very large non-quantized embedding tensors. PEFT's generic
+    k-bit helper converts every fp16/bf16 base parameter to fp32, which cannot
+    fit on a Colab T4. LoRA parameters are added afterward and remain trainable.
+    """
+    for param in model.parameters():
+        param.requires_grad_(False)
+    if gradient_checkpointing:
+        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    return model
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=None)
@@ -137,8 +151,7 @@ def main():
     model = VLMClass.from_pretrained(cfg["model"]["base"], quantization_config=bnb_config(cfg), torch_dtype=compute_dtype(),
                                      device_map="auto", attn_implementation="eager")
     model.config.use_cache = False
-    model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=tc["gradient_checkpointing"],
-                                            gradient_checkpointing_kwargs={"use_reentrant": False})
+    model = prepare_gemma_qlora(model, gradient_checkpointing=tc["gradient_checkpointing"])
     model = get_peft_model(model, LoraConfig(r=q["r"], lora_alpha=q["alpha"], lora_dropout=q["dropout"],
                                              target_modules=q["target_modules"], bias="none", task_type="CAUSAL_LM"))
     model.print_trainable_parameters()
